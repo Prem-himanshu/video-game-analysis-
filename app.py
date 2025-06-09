@@ -7,6 +7,7 @@ import sqlite3
 import numpy as np
 from data_processor import DataProcessor
 from database import DatabaseManager
+from postgresql_manager import PostgreSQLManager
 from visualizations import VisualizationManager
 
 # Page configuration
@@ -40,13 +41,14 @@ def main():
             "Genre & Platform Performance",
             "Developer & Publisher Insights",
             "Trend Analysis",
+            "Advanced Database Analytics",
             "KPI Dashboard"
         ]
     )
     
     # Initialize components
     data_processor = DataProcessor()
-    db_manager = DatabaseManager()
+    db_manager = PostgreSQLManager()  # Use PostgreSQL instead of SQLite
     viz_manager = VisualizationManager()
     
     # Data loading section
@@ -67,6 +69,7 @@ def main():
                 
                 # Store in database
                 db_manager.create_tables()
+                db_manager.create_views()
                 db_manager.insert_data(games_clean, sales_clean, merged_df)
                 
                 # Store in session state
@@ -87,6 +90,11 @@ def main():
         games_df = st.session_state.processed_data['games']
         sales_df = st.session_state.processed_data['sales']
         merged_df = st.session_state.processed_data['merged']
+        
+        # Show database connection status
+        db_stats = db_manager.get_database_stats()
+        if db_stats:
+            st.sidebar.info(f"📊 PostgreSQL: {db_stats.get('games_count', 0)} games, {db_stats.get('sales_count', 0)} sales records")
     else:
         st.warning("Please load the data first using the sidebar button.")
         return
@@ -108,6 +116,8 @@ def main():
         show_developer_publisher_analysis(games_df, sales_df, viz_manager)
     elif page == "Trend Analysis":
         show_trend_analysis(games_df, sales_df, merged_df, viz_manager)
+    elif page == "Advanced Database Analytics":
+        show_database_analytics(db_manager, viz_manager)
     elif page == "KPI Dashboard":
         show_kpi_dashboard(games_df, sales_df, merged_df, viz_manager)
 
