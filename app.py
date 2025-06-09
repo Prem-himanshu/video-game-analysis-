@@ -539,5 +539,144 @@ def show_kpi_dashboard(games_df, sales_df, merged_df, viz_manager):
         summary_df = pd.DataFrame(summary_stats)
         st.table(summary_df)
 
+def show_database_analytics(db_manager, viz_manager):
+    st.header("🗄️ Advanced Database Analytics")
+    st.markdown("### PostgreSQL-Powered Analytics and Insights")
+    
+    # Get comprehensive analytics from database
+    with st.spinner("Loading advanced analytics from PostgreSQL database..."):
+        analytics = db_manager.get_advanced_analytics()
+        db_stats = db_manager.get_database_stats()
+    
+    # Database Statistics Overview
+    st.subheader("📊 Database Statistics")
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric("Total Games", f"{db_stats.get('games_count', 0):,}")
+        st.metric("Games with Ratings", f"{db_stats.get('games_with_ratings', 0):,}")
+    
+    with col2:
+        st.metric("Total Sales Records", f"{db_stats.get('sales_count', 0):,}")
+        st.metric("Active Sales Data", f"{db_stats.get('sales_with_data', 0):,}")
+    
+    with col3:
+        st.metric("Merged Analytics", f"{db_stats.get('merged_count', 0):,}")
+        st.metric("Year Range", db_stats.get('year_range', 'N/A'))
+    
+    with col4:
+        st.metric("Highest Sales", f"{db_stats.get('highest_sales', 0):.1f}M" if db_stats.get('highest_sales') else "N/A")
+        st.metric("Top Rating", f"{db_stats.get('highest_rating', 0):.1f}" if db_stats.get('highest_rating') else "N/A")
+    
+    # Advanced Analytics Visualizations
+    if analytics:
+        # Top Rated Games from Database
+        if analytics.get('top_rated_games') is not None and not analytics['top_rated_games'].empty:
+            st.subheader("🌟 Top Rated Games (Database Query)")
+            top_games = analytics['top_rated_games'].head(10)
+            fig = px.bar(top_games, x='rating', y='title', orientation='h',
+                        title="Top 10 Highest Rated Games from PostgreSQL",
+                        hover_data=['team', 'primary_genre'])
+            st.plotly_chart(fig, use_container_width=True)
+        
+        # Platform Performance Analysis
+        if analytics.get('platform_analysis') is not None and not analytics['platform_analysis'].empty:
+            st.subheader("🕹️ Platform Performance Analysis")
+            platform_data = analytics['platform_analysis']
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                fig = px.bar(platform_data.head(10), x='total_sales', y='platform', 
+                           orientation='h', title="Top Platforms by Total Sales")
+                st.plotly_chart(fig, use_container_width=True)
+            
+            with col2:
+                fig = px.scatter(platform_data, x='game_count', y='avg_sales', size='total_sales',
+                               hover_data=['platform'], title="Platform Efficiency Analysis")
+                st.plotly_chart(fig, use_container_width=True)
+        
+        # Genre Performance
+        if analytics.get('genre_performance') is not None and not analytics['genre_performance'].empty:
+            st.subheader("🎮 Genre Performance Insights")
+            genre_data = analytics['genre_performance']
+            
+            fig = px.treemap(genre_data.head(15), path=['genre'], values='total_sales',
+                           title="Genre Market Share (Treemap)")
+            st.plotly_chart(fig, use_container_width=True)
+        
+        # Publisher Rankings
+        if analytics.get('publisher_rankings') is not None and not analytics['publisher_rankings'].empty:
+            st.subheader("🏢 Publisher Performance Rankings")
+            publisher_data = analytics['publisher_rankings'].head(15)
+            
+            fig = px.bar(publisher_data, x='total_sales', y='publisher', orientation='h',
+                        color='avg_sales', title="Top Publishers by Total Sales")
+            st.plotly_chart(fig, use_container_width=True)
+    
+    # Custom SQL Query Section
+    st.subheader("🔍 Custom Database Query")
+    st.markdown("Execute custom SQL queries on the PostgreSQL database:")
+    
+    query_examples = {
+        "Top 5 Games by Region": """
+            SELECT name, platform, na_sales, eu_sales, jp_sales, global_sales 
+            FROM sales_data 
+            ORDER BY global_sales DESC 
+            LIMIT 5
+        """,
+        "Average Rating by Genre": """
+            SELECT primary_genre, AVG(rating) as avg_rating, COUNT(*) as game_count 
+            FROM games_metadata 
+            WHERE rating IS NOT NULL AND primary_genre IS NOT NULL 
+            GROUP BY primary_genre 
+            ORDER BY avg_rating DESC
+        """,
+        "Sales Trends by Year": """
+            SELECT year, COUNT(*) as releases, SUM(global_sales) as total_sales 
+            FROM sales_data 
+            WHERE year BETWEEN 2000 AND 2020 
+            GROUP BY year 
+            ORDER BY year
+        """
+    }
+    
+    selected_example = st.selectbox("Choose a query example:", list(query_examples.keys()))
+    
+    custom_query = st.text_area(
+        "SQL Query:", 
+        value=query_examples[selected_example],
+        height=150
+    )
+    
+    if st.button("Execute Query"):
+        if custom_query.strip():
+            try:
+                with st.spinner("Executing query..."):
+                    result = db_manager.execute_query(custom_query)
+                
+                if result is not None and not result.empty:
+                    st.success(f"Query executed successfully! Retrieved {len(result)} rows.")
+                    st.dataframe(result, use_container_width=True)
+                    
+                    # Auto-generate simple visualization if possible
+                    if len(result.columns) >= 2:
+                        numeric_columns = result.select_dtypes(include=['number']).columns
+                        if len(numeric_columns) >= 1:
+                            st.subheader("Quick Visualization")
+                            x_col = result.columns[0]
+                            y_col = numeric_columns[0]
+                            
+                            if len(result) <= 50:  # Only for reasonable dataset sizes
+                                fig = px.bar(result.head(20), x=x_col, y=y_col, 
+                                           title=f"{y_col} by {x_col}")
+                                st.plotly_chart(fig, use_container_width=True)
+                else:
+                    st.warning("Query executed but returned no results.")
+                    
+            except Exception as e:
+                st.error(f"Query execution error: {str(e)}")
+        else:
+            st.warning("Please enter a SQL query.")
+
 if __name__ == "__main__":
     main()
