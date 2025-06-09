@@ -131,9 +131,19 @@ class DatabaseManager:
             # Insert games data
             games_data = []
             for _, row in games_df.iterrows():
+                # Handle Release Date conversion
+                release_date = row.get('Release Date')
+                if release_date is not None and not pd.isna(release_date):
+                    if hasattr(release_date, 'strftime'):
+                        release_date = release_date.strftime('%Y-%m-%d')
+                    else:
+                        release_date = str(release_date)
+                else:
+                    release_date = None
+                
                 games_data.append((
                     row.get('Title', ''),
-                    row.get('Release Date'),
+                    release_date,
                     row.get('Release_Year'),
                     row.get('Team'),
                     row.get('Rating'),
